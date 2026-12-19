@@ -1,6 +1,6 @@
 # Builds the native Windows, Mac and Linux programs from native/, which tools/to_rust.py generates from the
 # proved source, and checks each one against the proved program's recorded output. On a published release,
-# it attaches the programs to that release. These builds are tested, not proved.
+# it attaches them, and the proved Linux program in bin/, to that release. The native builds are tested, not proved.
 name: native builds
 
 on:
@@ -89,10 +89,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      - name: Add the proved Linux program, which only the Rattle toolchain can build
+        run: cp bin/markdown-linux-x86_64 dist/
       - name: Attach the programs to the release
         env:
           GH_TOKEN: ${{ github.token }}

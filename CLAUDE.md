@@ -26,6 +26,8 @@
   from Rattle keep Anthropic's header and are listed in NOTICE.
 
 # Gotchas
+- bin/markdown-linux-x86_64 is the proved build that releases ship; replace it after a proved rebuild and update
+  its SHA-256 in results/RESULTS.md.
 - A Stop hook (.claude/hooks/prove-on-stop.sh) runs the proofs when markdown/ has changes and `TOOLCHAIN` is set.
 - CommonMark counts are for the 0.31.2 tag (652 examples); the spec's master branch has 655.
 - `normalize` in md.rt expands tabs in a line's prefix before parsing; README.md lists what that costs.

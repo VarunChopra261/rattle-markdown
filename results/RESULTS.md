@@ -9,6 +9,8 @@ $ THREADS=4 scripts/prove-program.sh markdown markdown out
 [21:27:01] markdown: verified executable out/markdown
 ```
 
+`bin/markdown-linux-x86_64` is this executable, SHA-256 `bfb23e606c2220f9852a42307ffef10b6791fe9ea77d186b08f9212bfe072fec`.
+
 No goal is left open: the theorem step exits with 0 only when every goal of every function is proved, and the verdict links it with the standard library's theorems.
 
 ## CommonMark examples (spec.txt of the 0.31.2 tag)
