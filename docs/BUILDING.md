@@ -52,4 +52,5 @@ python3 tests/pathological.py out/markdown 300000
 | `examples/` | Sample inputs, the HTML the verified build wrote for them, and pictures of both |
 | `demo/` | The demo film and the scripts that draw it and the example pictures |
 | `scripts/` | The build steps, without Bazel |
+| `CLAUDE.md`, `.claude/` | Notes, a proof-checking hook and two ask rules for Claude Code |
 | `results/RESULTS.md` | The output of the verified build and of each test run |

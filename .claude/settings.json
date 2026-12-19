@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "ask": [
+      "Edit(./markdown/specs/Lib.antt)",
+      "Edit(./markdown/proofs/Guarantee.antt)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/prove-on-stop.sh" }
+        ]
+      }
+    ]
+  }
+}

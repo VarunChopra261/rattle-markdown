@@ -11,8 +11,8 @@
 
 # Conventions
 - Only `Html` in markdown/src/html.rt writes output bytes; md.rt must go through it. Don't add another path.
-- `Safe` and `render` in markdown/specs/Lib.antt and `main`'s contract are the promise. Ask before changing
-  them; proofs/Guarantee.antt fails if `main`'s claim changes.
+- `Safe` and `render` in markdown/specs/Lib.antt and `main`'s contract are the promise. Edits to Lib.antt and
+  proofs/Guarantee.antt ask first (.claude/settings.json), and Guarantee.antt fails if `main`'s claim changes.
 - Every function in md.rt and html.rt is `#[total]`. A new loop needs an invariant and a measure in
   markdown/proofs/Invariants.antt, under the name `md-FUNCTION` or `html-FUNCTION`.
 - In md.rt use `plus`, `minus` and `at` rather than raw `+`, `-` and indexing, so that the overflow and bounds
@@ -23,5 +23,6 @@
   from Rattle keep Anthropic's header and are listed in NOTICE.
 
 # Gotchas
+- A Stop hook (.claude/hooks/prove-on-stop.sh) runs the proofs when markdown/ has changes and `TOOLCHAIN` is set.
 - CommonMark counts are for the 0.31.2 tag (652 examples); the spec's master branch has 655.
 - `normalize` in md.rt expands tabs in a line's prefix before parsing; README.md lists what that costs.
