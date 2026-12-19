@@ -1,0 +1,89 @@
+# Builds the native Windows, Mac and Linux programs from native/, which tools/to_rust.py generates from the
+# proved source, and checks each one against the proved program's recorded output. On a published release,
+# it attaches the programs to that release. These builds are tested, not proved.
+name: native builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: markdown-windows-x86_64.exe
+          - os: macos-latest
+            asset: markdown-macos-universal
+          - os: ubuntu-latest
+            asset: ""
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The generated Rust matches the proved source
+        run: python tools/to_rust.py --check
+      - name: Build (Windows, Linux)
+        if: runner.os != 'macOS'
+        run: |
+          cargo build --release --manifest-path native/Cargo.toml
+          mkdir -p dist
+          if [ "$RUNNER_OS" = Windows ]; then cp native/target/release/markdown.exe dist/markdown.exe; else cp native/target/release/markdown dist/markdown; fi
+      - name: Build (Mac, Apple silicon and Intel in one program)
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --manifest-path native/Cargo.toml --target aarch64-apple-darwin
+          cargo build --release --manifest-path native/Cargo.toml --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create -output dist/markdown native/target/aarch64-apple-darwin/release/markdown native/target/x86_64-apple-darwin/release/markdown
+      - name: Test
+        run: |
+          BIN=dist/markdown; [ "$RUNNER_OS" = Windows ] && BIN=dist/markdown.exe
+          curl -sSfL -o spec.txt https://raw.githubusercontent.com/commonmark/commonmark-spec/0.31.2/spec.txt
+          python tests/spec_examples.py spec.txt tests/spec.json
+          python tests/compare.py "$BIN" tests/spec.json
+          python tests/run_spec.py "$BIN" tests/spec.json
+          python tests/run_attacks.py "$BIN" 5000
+          python tests/pathological.py "$BIN" 100000
+      - name: Name the program for the release
+        if: matrix.asset != ''
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then cp dist/markdown.exe "dist/${{ matrix.asset }}"; else cp dist/markdown "dist/${{ matrix.asset }}"; fi
+      - uses: actions/upload-artifact@v4
+        if: matrix.asset != ''
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+
+  release:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Attach the programs to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --repo "${{ github.repository }}" --clobber

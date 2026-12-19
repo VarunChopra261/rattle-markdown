@@ -1,0 +1,4 @@
+# Test inputs and examples are compared byte for byte, so Git must not change their line endings.
+tests/** -text
+examples/** -text
+demo/post.md -text

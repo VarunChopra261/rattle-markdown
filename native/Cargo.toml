@@ -1,0 +1,17 @@
+[package]
+name = "rattle-markdown"
+version = "1.0.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Native build of rattle-markdown for Windows and Mac: the same code as the proved Linux program, tested but not proved"
+publish = false
+
+[[bin]]
+name = "markdown"
+path = "src/main.rs"
+
+[profile.release]
+overflow-checks = true
+panic = "abort"
+lto = true
+codegen-units = 1

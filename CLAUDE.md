@@ -19,6 +19,9 @@
   goals prove themselves.
 - After a change in output, rerun all three test scripts and update the numbers in README.md, docs/PROOFS.md
   and results/RESULTS.md, and regenerate examples/*.html and their pictures (`python3 demo/examples.py`).
+- native/src/md.rs and html.rs are generated: after changing markdown/src, run `python3 tools/to_rust.py`,
+  then `python3 tests/compare.py out/markdown tests/spec.json --record` with the proved build, and check the
+  native build with `cargo build --release --manifest-path native/Cargo.toml` and tests/compare.py.
 - New files start with `Copyright 2026 Varun Chopra` and `SPDX-License-Identifier: Apache-2.0`. Files adapted
   from Rattle keep Anthropic's header and are listed in NOTICE.
 
