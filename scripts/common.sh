@@ -1,4 +1,4 @@
-# Copyright 2026 The rattle-markdown authors
+# Copyright 2026 Varun Chopra
 # SPDX-License-Identifier: Apache-2.0
 # Paths shared by the scripts. Source this file. Override any of them in the environment.
 # RATTLE_SRC: the compiler's source tree (its `rattle/` folder), which holds the library and the logic.

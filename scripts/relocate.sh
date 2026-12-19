@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2026 The rattle-markdown authors
+# Copyright 2026 Varun Chopra
 # SPDX-License-Identifier: Apache-2.0
 # After the toolchain is copied to another folder: points the lists of the logic's libraries at its src/.
 set -euo pipefail

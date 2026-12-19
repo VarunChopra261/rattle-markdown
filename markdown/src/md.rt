@@ -1,4 +1,4 @@
-// Copyright 2026 The rattle-markdown authors
+// Copyright 2026 Varun Chopra
 // SPDX-License-Identifier: Apache-2.0
 
 // Markdown parsing and rendering. Its only output channel is `Html`, so nothing here can make the

@@ -1,4 +1,4 @@
-# Copyright 2026 The rattle-markdown authors
+# Copyright 2026 Varun Chopra
 # SPDX-License-Identifier: Apache-2.0
 # Writes the attack inputs: classic HTML injection strings (the OWASP filter-evasion list and similar)
 # and Markdown-specific ones, each by itself and inside links, images, code and other constructs.

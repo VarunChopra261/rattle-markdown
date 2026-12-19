@@ -1,4 +1,4 @@
--- Copyright 2026 The rattle-markdown authors
+-- Copyright 2026 Varun Chopra
 -- SPDX-License-Identifier: Apache-2.0
 
 -- The writer keeps its promise: each method adds one piece, and the buffer stays a list of pieces.

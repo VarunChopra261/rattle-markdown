@@ -1,4 +1,4 @@
-# Copyright 2026 The rattle-markdown authors
+# Copyright 2026 Varun Chopra
 # SPDX-License-Identifier: Apache-2.0
 # Runs the attack inputs and random fuzz through a converter, and checks each output with the oracle.
 # Usage: run_attacks.py CONVERTER [FUZZ_COUNT]

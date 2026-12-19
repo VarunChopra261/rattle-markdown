@@ -1,4 +1,4 @@
--- Copyright 2026 The rattle-markdown authors
+-- Copyright 2026 Varun Chopra
 -- SPDX-License-Identifier: Apache-2.0
 
 -- The safety promise, read off the bytes: in any safe output, every "<" starts one of the openings

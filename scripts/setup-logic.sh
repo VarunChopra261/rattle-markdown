@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2026 The rattle-markdown authors
+# Copyright 2026 Varun Chopra
 # SPDX-License-Identifier: Apache-2.0
 # Hashes and checks the logic that proofs use, as bazel/BUILD.bazel's `checked_logic` and
 # `checked_linux_logic` do. Writes $LOGIC/{logic,linux}.hashes, {logic,linux}_roots.txt and the checked
