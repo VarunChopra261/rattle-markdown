@@ -1,0 +1,154 @@
+-- Copyright 2026 The rattle-markdown authors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The safety promise, read off the bytes: in any safe output, every "<" starts one of the openings
+-- listed here, which are the allowed tags and the four tags with attributes, up to their first quote.
+-- And no attribute value holds a quote, so none can end early and add an attribute.
+from Prim.Native.Nat use ℕ
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌, append_assoc
+from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
+from Rattle.markdown.specs use Piece, Safe, Tag, href, href_char, render, safe_url, tag_bytes, text, text_char, title_attr, url_value
+from Rattle.markdown.specs.Facts use all_plain, all_plain-append, plain, text_plain
+
+abbrev pub prefix : List ℕ → List ℕ → Bool
+prefix [] _ = true
+prefix (_ ∷ _) [] = false
+prefix (p ∷ ps) (x ∷ xs) = eqb p x && prefix ps xs
+
+-- What may follow a "<".
+abbrev pub openings : List (List ℕ)
+openings = [    [ b'<', b'p', b'>' ],
+    [ b'<', b'/', b'p', b'>' ],
+    [ b'<', b'h', b'1', b'>' ],
+    [ b'<', b'/', b'h', b'1', b'>' ],
+    [ b'<', b'h', b'2', b'>' ],
+    [ b'<', b'/', b'h', b'2', b'>' ],
+    [ b'<', b'h', b'3', b'>' ],
+    [ b'<', b'/', b'h', b'3', b'>' ],
+    [ b'<', b'h', b'4', b'>' ],
+    [ b'<', b'/', b'h', b'4', b'>' ],
+    [ b'<', b'h', b'5', b'>' ],
+    [ b'<', b'/', b'h', b'5', b'>' ],
+    [ b'<', b'h', b'6', b'>' ],
+    [ b'<', b'/', b'h', b'6', b'>' ],
+    [ b'<', b'e', b'm', b'>' ],
+    [ b'<', b'/', b'e', b'm', b'>' ],
+    [ b'<', b's', b't', b'r', b'o', b'n', b'g', b'>' ],
+    [ b'<', b'/', b's', b't', b'r', b'o', b'n', b'g', b'>' ],
+    [ b'<', b'c', b'o', b'd', b'e', b'>' ],
+    [ b'<', b'/', b'c', b'o', b'd', b'e', b'>' ],
+    [ b'<', b'p', b'r', b'e', b'>' ],
+    [ b'<', b'/', b'p', b'r', b'e', b'>' ],
+    [ b'<', b'b', b'l', b'o', b'c', b'k', b'q', b'u', b'o', b't', b'e', b'>' ],
+    [ b'<', b'/', b'b', b'l', b'o', b'c', b'k', b'q', b'u', b'o', b't', b'e', b'>' ],
+    [ b'<', b'u', b'l', b'>' ],
+    [ b'<', b'/', b'u', b'l', b'>' ],
+    [ b'<', b'o', b'l', b'>' ],
+    [ b'<', b'/', b'o', b'l', b'>' ],
+    [ b'<', b'l', b'i', b'>' ],
+    [ b'<', b'/', b'l', b'i', b'>' ],
+    [ b'<', b'h', b'r', b' ', b'/', b'>' ],
+    [ b'<', b'b', b'r', b' ', b'/', b'>' ],
+    [ b'<', b'/', b'a', b'>' ],
+    [ b'<', b'a', b' ', b'h', b'r', b'e', b'f', b'=', b'"' ],
+    [ b'<', b'i', b'm', b'g', b' ', b's', b'r', b'c', b'=', b'"' ],
+    [ b'<', b'c', b'o', b'd', b'e', b' ', b'c', b'l', b'a', b's', b's', b'=', b'"', b'l', b'a', b'n', b'g', b'u', b'a', b'g', b'e', b'-' ],
+    [ b'<', b'o', b'l', b' ', b's', b't', b'a', b'r', b't', b'=', b'"' ]  ]
+
+abbrev pub starts_any : List (List ℕ) → List ℕ → Bool
+starts_any [] _ = false
+starts_any (o ∷ os) xs = prefix o xs || starts_any os xs
+
+-- Every "<" in the bytes starts an opening.
+abbrev pub tags_ok : List ℕ → Bool
+tags_ok [] = true
+tags_ok (x ∷ xs) = (not (eqb x b'<') || starts_any openings (x ∷ xs)) && tags_ok xs
+
+prefix-append : (p xs ys : List ℕ) → prefix p xs ≡ true → prefix p (xs ++ ys) ≡ true
+prefix-append [] _ _ _ = refl
+prefix-append (_ ∷ _) [] _ bad = grind only bad
+prefix-append (p ∷ ps) (x ∷ xs) ys good = grind only (good, prefix-append ps xs ys (grind only good))
+
+starts_any-append : (os : List (List ℕ)) (xs ys : List ℕ) → starts_any os xs ≡ true → starts_any os (xs ++ ys) ≡ true
+starts_any-append [] _ _ bad = grind only bad
+starts_any-append (o ∷ os) xs ys good =
+    grind only (good, prefix-append o xs ys, starts_any-append os xs ys)
+
+pub tags_ok-append : (xs ys : List ℕ) → tags_ok xs ≡ true → tags_ok ys ≡ true → tags_ok (xs ++ ys) ≡ true
+tags_ok-append [] _ _ ok = ok
+tags_ok-append (x ∷ xs) ys here there =
+    grind only (here, starts_any-append openings (x ∷ xs) ys, tags_ok-append xs ys (grind only here) there)
+
+-- Bytes with no "<" at all.
+plain_ok : (xs : List ℕ) → all_plain xs ≡ true → tags_ok xs ≡ true
+plain_ok [] _ = refl
+plain_ok (x ∷ xs) good = grind only (good, plain_ok xs (grind only good))
+
+href_char_plain : (b : ℕ) → all_plain (href_char b) ≡ true
+href_char_plain b = grind
+
+pub href_plain : (u : List ℕ) → all_plain (href u) ≡ true
+href_plain [] = refl
+href_plain (b ∷ rest) = grind only (all_plain-append (href_char b) (href rest), href_char_plain b, href_plain rest)
+
+url_ok : (u : List ℕ) → tags_ok (url_value u) ≡ true
+url_ok u = grind only (plain_ok (href u) (href_plain u))
+
+text_ok : (s : List ℕ) → tags_ok (text s) ≡ true
+text_ok s = plain_ok (text s) (text_plain s)
+
+title_ok : (s : List ℕ) → tags_ok (title_attr s) ≡ true
+title_ok [] = refl
+title_ok (b ∷ rest) = grind (tags_ok-append, text_ok (b ∷ rest))
+
+tag_ok : (t : Tag) → tags_ok (tag_bytes t) ≡ true
+tag_ok Tag.p = refl
+tag_ok Tag.p_end = refl
+tag_ok Tag.h1 = refl
+tag_ok Tag.h1_end = refl
+tag_ok Tag.h2 = refl
+tag_ok Tag.h2_end = refl
+tag_ok Tag.h3 = refl
+tag_ok Tag.h3_end = refl
+tag_ok Tag.h4 = refl
+tag_ok Tag.h4_end = refl
+tag_ok Tag.h5 = refl
+tag_ok Tag.h5_end = refl
+tag_ok Tag.h6 = refl
+tag_ok Tag.h6_end = refl
+tag_ok Tag.em = refl
+tag_ok Tag.em_end = refl
+tag_ok Tag.strong = refl
+tag_ok Tag.strong_end = refl
+tag_ok Tag.code = refl
+tag_ok Tag.code_end = refl
+tag_ok Tag.pre_code = refl
+tag_ok Tag.pre_code_end = refl
+tag_ok Tag.blockquote = refl
+tag_ok Tag.blockquote_end = refl
+tag_ok Tag.ul = refl
+tag_ok Tag.ul_end = refl
+tag_ok Tag.ol = refl
+tag_ok Tag.ol_end = refl
+tag_ok Tag.li = refl
+tag_ok Tag.li_end = refl
+tag_ok Tag.hr = refl
+tag_ok Tag.br = refl
+tag_ok Tag.a_end = refl
+tag_ok Tag.newline = refl
+
+-- Each piece keeps the promise.
+pub piece_ok : (piece : Piece) → tags_ok (render piece) ≡ true
+piece_ok (Piece.tag t) = tag_ok t
+piece_ok (Piece.char b) = plain_ok (text_char b) (grind only (all_plain-append (text_char b) [], text_plain [ b ]))
+piece_ok (Piece.link url title) = grind (tags_ok-append, url_ok url, title_ok title)
+piece_ok (Piece.image url alt title) = grind (tags_ok-append, url_ok url, text_ok alt, title_ok title)
+piece_ok (Piece.code_block language) = grind (tags_ok-append, text_ok language)
+piece_ok (Piece.list_start number) = grind (tags_ok-append, text_ok number)
+
+-- So it holds for every safe output.
+pub safe_tags_ok : {out : List ℕ} → Safe out → tags_ok out ≡ true
+safe_tags_ok Safe.nothing = refl
+safe_tags_ok (Safe.more {out} earlier piece) = tags_ok-append out (render piece) (safe_tags_ok earlier) (piece_ok piece)

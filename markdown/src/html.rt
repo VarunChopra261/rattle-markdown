@@ -1,0 +1,386 @@
+// Copyright 2026 The rattle-markdown authors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The writer, which is the only way to add bytes to the output. Its invariant is the safety promise,
+//! `specs.Safe`: the bytes so far are a list of pieces, each as `specs.render` writes it. So whatever the
+//! parser does, it can only choose pieces, and every piece is safe.
+
+use core::marker::Model;
+
+
+/// The tags that `Html::tag` writes, each as `specs.tag_bytes` spells it.
+#[derive(Clone, Copy)]
+pub enum Tag {
+    P, PEnd, H1, H1End, H2, H2End, H3, H3End, H4, H4End, H5, H5End, H6, H6End,
+    Em, EmEnd, Strong, StrongEnd, Code, CodeEnd, PreCode, PreCodeEnd,
+    Blockquote, BlockquoteEnd, Ul, UlEnd, Ol, OlEnd, Li, LiEnd, Hr, Br, AEnd, Newline,
+}
+
+impl Model for Tag {
+    ghost Value = { specs.Tag };
+    ghost P = { specs.Tag.p };
+    ghost PEnd = { specs.Tag.p_end };
+    ghost H1 = { specs.Tag.h1 };
+    ghost H1End = { specs.Tag.h1_end };
+    ghost H2 = { specs.Tag.h2 };
+    ghost H2End = { specs.Tag.h2_end };
+    ghost H3 = { specs.Tag.h3 };
+    ghost H3End = { specs.Tag.h3_end };
+    ghost H4 = { specs.Tag.h4 };
+    ghost H4End = { specs.Tag.h4_end };
+    ghost H5 = { specs.Tag.h5 };
+    ghost H5End = { specs.Tag.h5_end };
+    ghost H6 = { specs.Tag.h6 };
+    ghost H6End = { specs.Tag.h6_end };
+    ghost Em = { specs.Tag.em };
+    ghost EmEnd = { specs.Tag.em_end };
+    ghost Strong = { specs.Tag.strong };
+    ghost StrongEnd = { specs.Tag.strong_end };
+    ghost Code = { specs.Tag.code };
+    ghost CodeEnd = { specs.Tag.code_end };
+    ghost PreCode = { specs.Tag.pre_code };
+    ghost PreCodeEnd = { specs.Tag.pre_code_end };
+    ghost Blockquote = { specs.Tag.blockquote };
+    ghost BlockquoteEnd = { specs.Tag.blockquote_end };
+    ghost Ul = { specs.Tag.ul };
+    ghost UlEnd = { specs.Tag.ul_end };
+    ghost Ol = { specs.Tag.ol };
+    ghost OlEnd = { specs.Tag.ol_end };
+    ghost Li = { specs.Tag.li };
+    ghost LiEnd = { specs.Tag.li_end };
+    ghost Hr = { specs.Tag.hr };
+    ghost Br = { specs.Tag.br };
+    ghost AEnd = { specs.Tag.a_end };
+    ghost Newline = { specs.Tag.newline };
+}
+
+pub struct Html {
+    buf: Vec<u8>,
+    ghost safe: { specs.Safe buf },
+}
+
+impl Html {
+    #[total]
+    pub fn new() -> Html {
+        Html { buf: Vec::new() }
+    }
+
+    /// The safe bytes, which is all that can leave the writer.
+    #[total]
+    pub fn finish(self) -> Vec<u8>
+        ensures { specs.Safe result }
+    {
+        let Html { buf } = self;
+        buf
+    }
+
+    #[total]
+    pub fn ends_with_newline(&self) -> bool {
+        match self.buf.last() {
+            Some(&b) => b == b'\n',
+            None => true,
+        }
+    }
+
+    /// Appends one piece.
+    #[total]
+    fn add(&mut self, bytes: &[u8])
+        requires { (piece : specs.Piece) × (bytes.now ≡ specs.render piece) }
+    {
+        self.buf.extend_from_slice(bytes);
+    }
+
+    #[total]
+    pub fn tag(&mut self, t: Tag) {
+        let mut v = Vec::new();
+        push_tag(&mut v, t);
+        self.add(&v);
+    }
+
+    /// One character of text (one byte of it).
+    #[total]
+    pub fn text_byte(&mut self, b: u8) {
+        let mut v = Vec::new();
+        push_text_char(&mut v, b);
+        self.add(&v);
+    }
+
+    #[total]
+    pub fn text(&mut self, mut s: &[u8]) {
+        while let [first, rest @ ..] = s {
+            self.text_byte(*first);
+            s = rest;
+        }
+    }
+
+    /// `<a href="URL" title="TITLE">`, with "" for a URL that isn't safe and no title if it is empty.
+    #[total]
+    pub fn link_open(&mut self, url: &[u8], title: &[u8]) {
+        let mut v = Vec::new();
+        v.extend_from_slice(b"<a href=\"");
+        push_url(&mut v, url);
+        v.push(b'"');
+        push_title(&mut v, title);
+        v.push(b'>');
+        self.add(&v);
+    }
+
+    #[total]
+    pub fn image(&mut self, url: &[u8], alt: &[u8], title: &[u8]) {
+        let mut v = Vec::new();
+        v.extend_from_slice(b"<img src=\"");
+        push_url(&mut v, url);
+        v.extend_from_slice(b"\" alt=\"");
+        push_text(&mut v, alt);
+        v.push(b'"');
+        push_title(&mut v, title);
+        v.extend_from_slice(b" />");
+        self.add(&v);
+    }
+
+    #[total]
+    pub fn code_block_open(&mut self, language: &[u8]) {
+        let mut v = Vec::new();
+        v.extend_from_slice(b"<pre><code class=\"language-");
+        push_text(&mut v, language);
+        v.extend_from_slice(b"\">");
+        self.add(&v);
+    }
+
+    /// `<ol start="N">`, where the parser passes N's digits.
+    #[total]
+    pub fn list_start(&mut self, number: &[u8]) {
+        let mut v = Vec::new();
+        v.extend_from_slice(b"<ol start=\"");
+        push_text(&mut v, number);
+        v.extend_from_slice(b"\">");
+        self.add(&v);
+    }
+}
+
+#[total]
+fn push_tag(v: &mut Vec<u8>, t: Tag)
+    ensures { v.new ≡ v.old ++ specs.tag_bytes t }
+{
+    let bytes: &[u8] = match t {
+        Tag::P => b"<p>",
+        Tag::PEnd => b"</p>",
+        Tag::H1 => b"<h1>",
+        Tag::H1End => b"</h1>",
+        Tag::H2 => b"<h2>",
+        Tag::H2End => b"</h2>",
+        Tag::H3 => b"<h3>",
+        Tag::H3End => b"</h3>",
+        Tag::H4 => b"<h4>",
+        Tag::H4End => b"</h4>",
+        Tag::H5 => b"<h5>",
+        Tag::H5End => b"</h5>",
+        Tag::H6 => b"<h6>",
+        Tag::H6End => b"</h6>",
+        Tag::Em => b"<em>",
+        Tag::EmEnd => b"</em>",
+        Tag::Strong => b"<strong>",
+        Tag::StrongEnd => b"</strong>",
+        Tag::Code => b"<code>",
+        Tag::CodeEnd => b"</code>",
+        Tag::PreCode => b"<pre><code>",
+        Tag::PreCodeEnd => b"</code></pre>",
+        Tag::Blockquote => b"<blockquote>",
+        Tag::BlockquoteEnd => b"</blockquote>",
+        Tag::Ul => b"<ul>",
+        Tag::UlEnd => b"</ul>",
+        Tag::Ol => b"<ol>",
+        Tag::OlEnd => b"</ol>",
+        Tag::Li => b"<li>",
+        Tag::LiEnd => b"</li>",
+        Tag::Hr => b"<hr />",
+        Tag::Br => b"<br />",
+        Tag::AEnd => b"</a>",
+        Tag::Newline => b"\n",
+    };
+    v.extend_from_slice(bytes);
+}
+
+#[total]
+fn push_text_char(v: &mut Vec<u8>, b: u8)
+    ensures { v.new ≡ v.old ++ specs.text_char b }
+{
+    if b == b'&' {
+        v.extend_from_slice(b"&amp;");
+    } else if b == b'<' {
+        v.extend_from_slice(b"&lt;");
+    } else if b == b'>' {
+        v.extend_from_slice(b"&gt;");
+    } else if b == b'"' {
+        v.extend_from_slice(b"&quot;");
+    } else {
+        v.push(b);
+    }
+}
+
+#[total]
+fn push_text(v: &mut Vec<u8>, mut s: &[u8])
+    ensures { v.new ≡ v.old ++ specs.text s.now }
+{
+    while let [first, rest @ ..] = s {
+        push_text_char(v, *first);
+        s = rest;
+    }
+}
+
+#[total]
+fn push_title(v: &mut Vec<u8>, title: &[u8])
+    ensures { v.new ≡ v.old ++ specs.title_attr title.now }
+{
+    if title.len() > 0 {
+        v.extend_from_slice(b" title=\"");
+        push_text(v, title);
+        v.push(b'"');
+    }
+}
+
+#[total]
+fn within(low: u8, high: u8, b: u8) -> bool
+    ensures { result ≡ specs.within low high b }
+{
+    low <= b && b <= high
+}
+
+#[total]
+fn is_alpha(b: u8) -> bool
+    ensures { result ≡ specs.is_alpha b }
+{
+    within(b'a', b'z', b) || within(b'A', b'Z', b)
+}
+
+#[total]
+fn is_digit(b: u8) -> bool
+    ensures { result ≡ specs.is_digit b }
+{
+    within(b'0', b'9', b)
+}
+
+#[total]
+fn is_scheme_char(b: u8) -> bool
+    ensures { result ≡ specs.is_scheme_char b }
+{
+    is_alpha(b) || is_digit(b) || b == b'+' || b == b'-' || b == b'.'
+}
+
+#[total]
+fn lower(b: u8) -> u8
+    ensures { result ≡ specs.lower b }
+{
+    if within(b'A', b'Z', b) { b + 32 } else { b }
+}
+
+#[total]
+fn same(a: &[u8], b: &[u8]) -> bool
+    ensures { result ≡ specs.same a.now b.now }
+{
+    let mut x = a;
+    let mut y = b;
+    while let [p, ps @ ..] = x {
+        match y {
+            [q, qs @ ..] => {
+                if *p != *q {
+                    return false;
+                }
+                x = ps;
+                y = qs;
+            }
+            [] => return false,
+        }
+    }
+    y.len() == 0
+}
+
+#[total]
+fn allowed_scheme(s: &[u8]) -> bool
+    ensures { result ≡ specs.allowed_scheme s.now }
+{
+    same(s, b"http") || same(s, b"https") || same(s, b"mailto")
+}
+
+#[total]
+fn scheme_ok(mut seen: Vec<u8>, mut rest: &[u8]) -> bool
+    ensures { result ≡ specs.scheme_ok seen rest.now }
+{
+    while let [c, more @ ..] = rest {
+        if *c == b':' {
+            return allowed_scheme(&seen);
+        }
+        if !is_scheme_char(*c) {
+            return true;
+        }
+        seen.push(lower(*c));
+        rest = more;
+    }
+    true
+}
+
+/// Whether a URL may be written: it has no scheme, or http, https or mailto in any case.
+#[total]
+pub fn safe_url(url: &[u8]) -> bool
+    ensures { result ≡ specs.safe_url url.now }
+{
+    match url {
+        [] => true,
+        [c, rest @ ..] => {
+            if is_alpha(*c) {
+                let mut seen = Vec::new();
+                seen.push(lower(*c));
+                scheme_ok(seen, rest)
+            } else {
+                true
+            }
+        }
+    }
+}
+
+#[total]
+fn href_keeps(b: u8) -> bool
+    ensures { result ≡ specs.href_keeps b }
+{
+    is_alpha(b) || is_digit(b) || b == b'-' || b == b'_' || b == b'.' || b == b'+' || b == b'!'
+        || b == b'*' || b == b'(' || b == b')' || b == b',' || b == b'%' || b == b'#' || b == b'@'
+        || b == b'?' || b == b'=' || b == b';' || b == b':' || b == b'/' || b == b'$' || b == b'~'
+}
+
+#[total]
+fn hex(d: u8) -> u8
+    requires { d < 16 }
+    ensures { result ≡ specs.hex d }
+{
+    if d < 10 { b'0' + d } else { b'A' + d - 10 }
+}
+
+#[total]
+fn push_href_char(v: &mut Vec<u8>, b: u8)
+    ensures { v.new ≡ v.old ++ specs.href_char b }
+{
+    if b == b'&' {
+        v.extend_from_slice(b"&amp;");
+    } else if b == b'\'' {
+        v.extend_from_slice(b"&#x27;");
+    } else if href_keeps(b) {
+        v.push(b);
+    } else {
+        v.push(b'%');
+        v.push(hex(b / 16));
+        v.push(hex(b % 16));
+    }
+}
+
+#[total]
+fn push_url(v: &mut Vec<u8>, url: &[u8])
+    ensures { v.new ≡ v.old ++ specs.url_value url.now }
+{
+    if safe_url(url) {
+        let mut s = url;
+        while let [first, rest @ ..] = s {
+            push_href_char(v, *first);
+            s = rest;
+        }
+    }
+}

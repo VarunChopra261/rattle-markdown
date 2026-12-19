@@ -1,0 +1,158 @@
+-- Copyright 2026 The rattle-markdown authors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The writer keeps its promise: each method adds one piece, and the buffer stays a list of pieces.
+from RattleGenerated.Prelude use ThisTarget
+mod Html {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+use Rattle.markdown.crate.needs {𝓁} as needs
+from Rattle.markdown.crate.proofs.Lists use appended, empty, empty'
+from Rattle.markdown.specs use Piece, Safe, href, href_char, render, safe_url, text, text_char, title_attr, url_value
+from native.List use drop, length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- The buffer
+
+pub html-impl-Html-new-invariant_of-result : needs.html-impl-Html-new-invariant_of-result-goal
+html-impl-Html-new-invariant_of-result it =
+    record { safe = subst Safe (sym it.new.ensures.value) Safe.nothing }
+
+pub html-impl-Html-add-invariant_of-self : needs.html-impl-Html-add-invariant_of-self-goal
+html-impl-Html-add-invariant_of-self it =
+    let (piece, is) = it.requires in
+    let old = it.args.self.old.buf in
+    record {
+      safe = subst Safe (sym (appended it.extend_from_slice.ensures.value ∙ ap (old ++◌) is))
+          (Safe.more it.ranges.self-invariant.safe piece)
+    }
+
+-- ---- Each method adds one piece
+
+pub html-impl-Html-tag-add-requires : needs.html-impl-Html-tag-add-requires-goal
+html-impl-Html-tag-add-requires it =
+    (Piece.tag it.args.t, rw (it.deref.ensures.value, it.push_tag.ensures.value, it.new-v.ensures.value))
+
+pub html-impl-Html-text_byte-add-requires : needs.html-impl-Html-text_byte-add-requires-goal
+html-impl-Html-text_byte-add-requires it =
+    (Piece.char it.args.b,
+      rw (it.deref.ensures.value, it.push_text_char.ensures.value, it.new-v.ensures.value))
+
+pub html-impl-Html-link_open-add-requires : needs.html-impl-Html-link_open-add-requires-goal
+html-impl-Html-link_open-add-requires it =
+    (Piece.link it.args.url.now it.args.title.now,
+      rw (it.deref.ensures.value, it.push-2.ensures.value, it.push_title.ensures.value,
+          it.push.ensures.value, it.push_url.ensures.value,
+          appended {more = [ _, _, _, _, _, _, _, _, _ ]} it.extend_from_slice.ensures.value, it.new-v.ensures.value)
+        (simp append_assoc))
+
+pub html-impl-Html-image-add-requires : needs.html-impl-Html-image-add-requires-goal
+html-impl-Html-image-add-requires it =
+    (Piece.image it.args.url.now it.args.alt.now it.args.title.now,
+      rw (it.deref.ensures.value, appended {more = [ _, _, _ ]} it.extend_from_slice-3.ensures.value,
+          it.push_title.ensures.value, it.push.ensures.value, it.push_text.ensures.value,
+          appended {more = [ _, _, _, _, _, _, _ ]} it.extend_from_slice-2.ensures.value, it.push_url.ensures.value,
+          appended {more = [ _, _, _, _, _, _, _, _, _, _ ]} it.extend_from_slice.ensures.value, it.new-v.ensures.value)
+        (simp append_assoc))
+
+pub html-impl-Html-code_block_open-add-requires : needs.html-impl-Html-code_block_open-add-requires-goal
+html-impl-Html-code_block_open-add-requires it =
+    (Piece.code_block it.args.language.now,
+      rw (it.deref.ensures.value, appended {more = [ _, _ ]} it.extend_from_slice-2.ensures.value,
+          it.push_text.ensures.value, appended {more = [ _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ ]} it.extend_from_slice.ensures.value,
+          it.new-v.ensures.value)
+        (simp append_assoc))
+
+pub html-impl-Html-list_start-add-requires : needs.html-impl-Html-list_start-add-requires-goal
+html-impl-Html-list_start-add-requires it =
+    (Piece.list_start it.args.number.now,
+      rw (it.deref.ensures.value, appended {more = [ _, _ ]} it.extend_from_slice-2.ensures.value,
+          it.push_text.ensures.value, appended {more = [ _, _, _, _, _, _, _, _, _, _, _ ]} it.extend_from_slice.ensures.value,
+          it.new-v.ensures.value)
+        (simp append_assoc))
+
+-- ---- Text
+
+text_step : (old : List ℕ) (x : ℕ) (s rest goal : List ℕ)
+    → s ≡ x ∷ rest → old ++ text s ≡ goal → (old ++ text_char x) ++ text rest ≡ goal
+text_step old x s rest goal is was =
+    append_assoc old (text_char x) (text rest) ∙ subst (λ t. old ++ text t ≡ goal) is was
+
+pub html-push_text-loop-s-preserved : needs.html-push_text-loop-s-preserved-goal
+html-push_text-loop-s-preserved it =
+    let x = it.element-s.value in
+    rw it.push_text_char.ensures.value
+      (text_step it.loop-s.v x it.loop-s.s.now it.middle-rest.result.now _
+        (it.element-s.starts ∙ ap (x ∷◌) it.middle-rest.ensures.rest) it.loop-s.invariant)
+
+pub html-push_text-returns : needs.html-push_text-returns-goal
+html-push_text-returns it =
+    let done = subst (λ t. it.loop-s.v ++ text t ≡ it.args.v.old ++ text it.args.s.now)
+        (empty _ it.if-len-ge1.is) it.loop-s.invariant in
+    it.end-v ∙ sym (append-nil _) ∙ done
+
+title_some : (t : List ℕ) → 0 < length t
+    → title_attr t ≡ [ b' ', b't', b'i', b't', b'l', b'e', b'=', b'"' ] ++ text t ++ [ b'"' ]
+title_some [] short = absurd omega
+title_some (_ ∷ _) _ = refl
+
+title_none : (t : List ℕ) → length t ≤ 0 → title_attr t ≡ []
+title_none t short = ap title_attr (empty' t short)
+
+pub html-push_title-returns : needs.html-push_title-returns-goal
+html-push_title-returns it = elim it.if-len-gt0.branch [
+  | inl way ↦
+      rw (way.push.ensures.value, way.push_text.ensures.value,
+          appended {more = [ _, _, _, _, _, _, _, _ ]} way.extend_from_slice.ensures.value,
+          title_some it.args.title.now (rw (sym it.len.ensures.value) way.if-len-gt0.is))
+        (simp append_assoc)
+  | inr way ↦
+      way.end-v ∙ sym (append-nil _)
+        ∙ ap (it.args.v.old ++◌) (sym (title_none _ (rw (sym it.len.ensures.value) way.if-len-gt0.is)))
+]
+
+-- ---- URLs
+
+pub html-push_href_char-returns : needs.html-push_href_char-returns-goal
+html-push_href_char-returns it = elim it.if-b-eq38.branch [
+  | inl way ↦ rw way.if-b-eq38.is (appended {more = [ _, _, _, _, _ ]} way.extend_from_slice.ensures.value)
+  | inr way ↦ elim way.if-b-eq39.branch [
+      | inl w ↦ rw w.if-b-eq39.is (appended {more = [ _, _, _, _, _, _ ]} w.extend_from_slice-then-b-eq39.ensures.value)
+      | inr w ↦ elim w.if-href_keeps.branch [
+          | inl k ↦
+              grind (k.push.ensures.value, w.href_keeps.ensures.value, k.if-href_keeps.is,
+                way.if-b-eq38.is, w.if-b-eq39.is)
+          | inr k ↦
+              grind (k.push-else-href_keeps-3.ensures.value, k.push-else-href_keeps-2.ensures.value,
+                k.push-else-href_keeps.ensures.value, k.hex.ensures.value,
+                k.hex-else-href_keeps.ensures.value, w.href_keeps.ensures.value, k.if-href_keeps.is,
+                way.if-b-eq38.is, w.if-b-eq39.is, append_assoc)
+        ]
+    ]
+]
+
+href_step : (old : List ℕ) (x : ℕ) (s rest goal : List ℕ)
+    → s ≡ x ∷ rest → old ++ href s ≡ goal → (old ++ href_char x) ++ href rest ≡ goal
+href_step old x s rest goal is was =
+    append_assoc old (href_char x) (href rest) ∙ subst (λ t. old ++ href t ≡ goal) is was
+
+pub html-push_url-loop-s-preserved : needs.html-push_url-loop-s-preserved-goal
+html-push_url-loop-s-preserved it =
+    let x = it.element-s.value in
+    rw it.push_href_char.ensures.value
+      (href_step it.loop-s.v x it.loop-s.s.now it.middle-rest.result.now _
+        (it.element-s.starts ∙ ap (x ∷◌) it.middle-rest.ensures.rest) it.loop-s.invariant)
+
+pub html-push_url-returns : needs.html-push_url-returns-goal
+html-push_url-returns it =
+    let safe = sym it.safe_url.ensures.value in
+    elim it.if-safe_url.branch [
+      | inl way ↦
+          let done = subst (λ t. way.loop-s.v ++ href t ≡ it.args.v.old ++ href it.args.url.now)
+              (empty _ way.if-len-ge1.is) way.loop-s.invariant in
+          rw (safe ∙ way.if-safe_url.is) (it.end-v ∙ way.v-is ∙ sym (append-nil _) ∙ done)
+      | inr way ↦
+          rw (safe ∙ way.if-safe_url.is) (it.end-v ∙ way.v-is ∙ sym (append-nil _))
+    ]

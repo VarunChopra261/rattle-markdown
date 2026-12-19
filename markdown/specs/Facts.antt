@@ -1,0 +1,96 @@
+-- Copyright 2026 The rattle-markdown authors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Facts about the pieces, which say in another way why they are safe.
+from Prim.Native.Nat use ℕ, ◌/◌, ◌%◌
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use refl, ◌≡◌
+from Rattle.markdown.specs use hex, href, href_char, href_keeps, lower, safe_url, scheme_ok, text, text_char
+from std.List use append_assoc
+
+-- A byte that can neither start a tag nor end a quoted attribute.
+abbrev pub plain : ℕ → Bool
+plain b = not (eqb b b'<') && not (eqb b b'>') && not (eqb b b'"')
+
+abbrev pub all_plain : List ℕ → Bool
+all_plain [] = true
+all_plain (b ∷ rest) = plain b && all_plain rest
+
+pub all_plain-append : (a b : List ℕ) → all_plain (a ++ b) ≡ (all_plain a && all_plain b)
+all_plain-append [] _ = refl
+all_plain-append (x ∷ xs) b = grind only (all_plain-append xs b)
+
+text_char_plain : (b : ℕ) → all_plain (text_char b) ≡ true
+text_char_plain b = grind
+
+pub text_plain : (s : List ℕ) → all_plain (text s) ≡ true
+text_plain [] = refl
+text_plain (b ∷ rest) = grind only (all_plain-append (text_char b) (text rest), text_char_plain b, text_plain rest)
+
+-- A byte that a URL attribute may hold: printable ASCII, and neither a quote nor "<" or ">".
+abbrev pub url_clean : ℕ → Bool
+url_clean b = leb 33 b && leb b 126 && plain b && not (eqb b b'\'')
+
+abbrev pub all_url_clean : List ℕ → Bool
+all_url_clean [] = true
+all_url_clean (b ∷ rest) = url_clean b && all_url_clean rest
+
+pub all_url_clean-append : (a b : List ℕ) → all_url_clean (a ++ b) ≡ (all_url_clean a && all_url_clean b)
+all_url_clean-append [] _ = refl
+all_url_clean-append (x ∷ xs) b = grind only (all_url_clean-append xs b)
+
+abbrev pub bytes : List ℕ → Bool
+bytes [] = true
+bytes (b ∷ rest) = ltb b 256 && bytes rest
+
+href_char_clean : (b : ℕ) → ltb b 256 ≡ true → all_url_clean (href_char b) ≡ true
+href_char_clean b small = grind
+
+pub href_clean : (s : List ℕ) → bytes s ≡ true → all_url_clean (href s) ≡ true
+href_clean [] _ = refl
+href_clean (b ∷ rest) ok =
+    grind only (all_url_clean-append (href_char b) (href rest), href_char_clean b (grind only ok), href_clean rest (grind only ok))
+
+-- ---- What a browser reads from a URL attribute
+--
+-- A browser decodes the attribute's entities first. `href` writes "&" and "'" as the only entities, so
+-- what the browser reads is `percent u`: the URL with each other unsafe byte as "%" and two hex digits.
+
+abbrev pub percent_char : ℕ → List ℕ
+percent_char b = cond (eqb b b'&' || eqb b b'\'' || href_keeps b) [ b ] [ b'%', hex (b / 16), hex (b % 16) ]
+
+abbrev pub percent : List ℕ → List ℕ
+percent [] = []
+percent (b ∷ rest) = percent_char b ++ percent rest
+
+abbrev pub entity : ℕ → List ℕ
+entity b = cond (eqb b b'&') [ b'&', b'a', b'm', b'p', b';' ] (cond (eqb b b'\'') [ b'&', b'#', b'x', b'2', b'7', b';' ] [ b ])
+
+abbrev pub entities : List ℕ → List ℕ
+entities [] = []
+entities (b ∷ rest) = entity b ++ entities rest
+
+entities-append : (a b : List ℕ) → entities (a ++ b) ≡ entities a ++ entities b
+entities-append [] _ = refl
+entities-append (x ∷ xs) b = grind only (entities-append xs b, append_assoc (entity x) (entities xs) (entities b))
+
+entities_of_percent_char : (b : ℕ) → href_char b ≡ entities (percent_char b)
+entities_of_percent_char b = grind
+
+-- What `href` writes is `percent u` with its "&" and "'" as entities.
+pub href_is_entities : (u : List ℕ) → href u ≡ entities (percent u)
+href_is_entities [] = refl
+href_is_entities (b ∷ rest) =
+    grind only (entities_of_percent_char b, href_is_entities rest, entities-append (percent_char b) (percent rest))
+
+-- Percent-encoding keeps a URL's scheme, or its lack of one.
+scheme_ok_percent : (seen u : List ℕ) → scheme_ok seen (percent u) ≡ scheme_ok seen u
+scheme_ok_percent seen [] = refl
+scheme_ok_percent seen (c ∷ rest) = grind only (scheme_ok_percent (seen ++ [ lower c ]) rest)
+
+-- So a browser finds the same verdict in the attribute as `safe_url` finds in the URL.
+pub safe_url_percent : (u : List ℕ) → safe_url (percent u) ≡ safe_url u
+safe_url_percent [] = refl
+safe_url_percent (c ∷ rest) = grind only (scheme_ok_percent [ lower c ] rest)

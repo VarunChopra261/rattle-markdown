@@ -1,0 +1,224 @@
+-- Copyright 2026 The rattle-markdown authors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Lemmas that say in another way why the pieces are safe
+pub mod Facts
+-- What a program from standard input to standard output claims of its system calls
+pub mod Filter
+-- The promise read off the bytes: every "<" starts an allowed tag
+pub mod Tags
+-- Examples that the definitions compute as expected
+pub mod Examples
+
+-- What the converter promises: its output is a list of pieces, each written by `render` below.
+--
+-- A piece is a tag from a fixed list, one escaped character of text, or a link, image, code block or
+-- numbered list whose attributes are escaped. A URL is kept only if it has no scheme, or the scheme
+-- http, https or mailto; any other URL is written as "". Nothing else can reach the output.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌/◌, ◌%◌
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+
+-- ---- The tags that a piece may be
+
+pub data Tag : Type 0 where
+  p : Tag
+  p_end : Tag
+  h1 : Tag
+  h1_end : Tag
+  h2 : Tag
+  h2_end : Tag
+  h3 : Tag
+  h3_end : Tag
+  h4 : Tag
+  h4_end : Tag
+  h5 : Tag
+  h5_end : Tag
+  h6 : Tag
+  h6_end : Tag
+  em : Tag
+  em_end : Tag
+  strong : Tag
+  strong_end : Tag
+  code : Tag
+  code_end : Tag
+  pre_code : Tag
+  pre_code_end : Tag
+  blockquote : Tag
+  blockquote_end : Tag
+  ul : Tag
+  ul_end : Tag
+  ol : Tag
+  ol_end : Tag
+  li : Tag
+  li_end : Tag
+  hr : Tag
+  br : Tag
+  a_end : Tag
+  newline : Tag
+
+abbrev pub tag_bytes : Tag → List ℕ
+tag_bytes p = [ b'<', b'p', b'>' ]
+tag_bytes p_end = [ b'<', b'/', b'p', b'>' ]
+tag_bytes h1 = [ b'<', b'h', b'1', b'>' ]
+tag_bytes h1_end = [ b'<', b'/', b'h', b'1', b'>' ]
+tag_bytes h2 = [ b'<', b'h', b'2', b'>' ]
+tag_bytes h2_end = [ b'<', b'/', b'h', b'2', b'>' ]
+tag_bytes h3 = [ b'<', b'h', b'3', b'>' ]
+tag_bytes h3_end = [ b'<', b'/', b'h', b'3', b'>' ]
+tag_bytes h4 = [ b'<', b'h', b'4', b'>' ]
+tag_bytes h4_end = [ b'<', b'/', b'h', b'4', b'>' ]
+tag_bytes h5 = [ b'<', b'h', b'5', b'>' ]
+tag_bytes h5_end = [ b'<', b'/', b'h', b'5', b'>' ]
+tag_bytes h6 = [ b'<', b'h', b'6', b'>' ]
+tag_bytes h6_end = [ b'<', b'/', b'h', b'6', b'>' ]
+tag_bytes em = [ b'<', b'e', b'm', b'>' ]
+tag_bytes em_end = [ b'<', b'/', b'e', b'm', b'>' ]
+tag_bytes strong = [ b'<', b's', b't', b'r', b'o', b'n', b'g', b'>' ]
+tag_bytes strong_end = [ b'<', b'/', b's', b't', b'r', b'o', b'n', b'g', b'>' ]
+tag_bytes code = [ b'<', b'c', b'o', b'd', b'e', b'>' ]
+tag_bytes code_end = [ b'<', b'/', b'c', b'o', b'd', b'e', b'>' ]
+tag_bytes pre_code = [ b'<', b'p', b'r', b'e', b'>', b'<', b'c', b'o', b'd', b'e', b'>' ]
+tag_bytes pre_code_end = [ b'<', b'/', b'c', b'o', b'd', b'e', b'>', b'<', b'/', b'p', b'r', b'e', b'>' ]
+tag_bytes blockquote = [ b'<', b'b', b'l', b'o', b'c', b'k', b'q', b'u', b'o', b't', b'e', b'>' ]
+tag_bytes blockquote_end = [ b'<', b'/', b'b', b'l', b'o', b'c', b'k', b'q', b'u', b'o', b't', b'e', b'>' ]
+tag_bytes ul = [ b'<', b'u', b'l', b'>' ]
+tag_bytes ul_end = [ b'<', b'/', b'u', b'l', b'>' ]
+tag_bytes ol = [ b'<', b'o', b'l', b'>' ]
+tag_bytes ol_end = [ b'<', b'/', b'o', b'l', b'>' ]
+tag_bytes li = [ b'<', b'l', b'i', b'>' ]
+tag_bytes li_end = [ b'<', b'/', b'l', b'i', b'>' ]
+tag_bytes hr = [ b'<', b'h', b'r', b' ', b'/', b'>' ]
+tag_bytes br = [ b'<', b'b', b'r', b' ', b'/', b'>' ]
+tag_bytes a_end = [ b'<', b'/', b'a', b'>' ]
+tag_bytes newline = [ b'\n' ]
+
+-- ---- Text, in an element or in a quoted attribute
+
+-- The four characters that could start a tag, end an attribute or start an entity are written as entities.
+abbrev pub text_char : ℕ → List ℕ
+text_char b =
+    cond (eqb b b'&') [ b'&', b'a', b'm', b'p', b';' ]
+      (cond (eqb b b'<') [ b'&', b'l', b't', b';' ]
+        (cond (eqb b b'>') [ b'&', b'g', b't', b';' ]
+          (cond (eqb b b'"') [ b'&', b'q', b'u', b'o', b't', b';' ]
+            [ b ])))
+
+abbrev pub text : List ℕ → List ℕ
+text [] = []
+text (b ∷ rest) = text_char b ++ text rest
+
+-- ---- URLs
+
+abbrev pub within : ℕ → ℕ → ℕ → Bool
+within low high b = leb low b && leb b high
+
+abbrev pub is_alpha : ℕ → Bool
+is_alpha b = within b'a' b'z' b || within b'A' b'Z' b
+
+abbrev pub is_digit : ℕ → Bool
+is_digit b = within b'0' b'9' b
+
+-- What may follow a scheme's first letter: letters, digits, "+", "-" and ".".
+abbrev pub is_scheme_char : ℕ → Bool
+is_scheme_char b = is_alpha b || is_digit b || eqb b b'+' || eqb b b'-' || eqb b b'.'
+
+abbrev pub lower : ℕ → ℕ
+lower b = cond (within b'A' b'Z' b) (b + 32) b
+
+abbrev pub same : List ℕ → List ℕ → Bool
+same [] [] = true
+same [] (_ ∷ _) = false
+same (_ ∷ _) [] = false
+same (x ∷ xs) (y ∷ ys) = eqb x y && same xs ys
+
+-- The schemes that are allowed, already in lower case.
+abbrev pub allowed_scheme : List ℕ → Bool
+allowed_scheme s =
+    same s [ b'h', b't', b't', b'p' ]
+    || same s [ b'h', b't', b't', b'p', b's' ]
+    || same s [ b'm', b'a', b'i', b'l', b't', b'o' ]
+
+-- `seen` is the scheme so far, in lower case. A ":" ends it; any other character that can't be in a
+-- scheme means that the URL has none.
+abbrev pub scheme_ok : List ℕ → List ℕ → Bool
+scheme_ok seen [] = true
+scheme_ok seen (c ∷ rest) =
+    cond (eqb c b':') (allowed_scheme seen)
+      (cond (is_scheme_char c) (scheme_ok (seen ++ [ lower c ]) rest) true)
+
+-- A URL with no scheme is relative, and a scheme starts with a letter.
+abbrev pub safe_url : List ℕ → Bool
+safe_url [] = true
+safe_url (c ∷ rest) = cond (is_alpha c) (scheme_ok [ lower c ] rest) true
+
+-- The characters of a URL that are written as they are. "&" and "'" become entities, and any other
+-- character becomes "%" and two hex digits, so a browser reads the same scheme or none.
+abbrev pub href_keeps : ℕ → Bool
+href_keeps b =
+    is_alpha b || is_digit b || eqb b b'-' || eqb b b'_' || eqb b b'.' || eqb b b'+' || eqb b b'!'
+    || eqb b b'*' || eqb b b'(' || eqb b b')' || eqb b b',' || eqb b b'%' || eqb b b'#' || eqb b b'@'
+    || eqb b b'?' || eqb b b'=' || eqb b b';' || eqb b b':' || eqb b b'/' || eqb b b'$' || eqb b b'~'
+
+abbrev pub hex : ℕ → ℕ
+hex d = cond (ltb d 10) (b'0' + d) (b'A' + d - 10)
+
+abbrev pub href_char : ℕ → List ℕ
+href_char b =
+    cond (eqb b b'&') [ b'&', b'a', b'm', b'p', b';' ]
+      (cond (eqb b b'\'') [ b'&', b'#', b'x', b'2', b'7', b';' ]
+        (cond (href_keeps b) [ b ] [ b'%', hex (b / 16), hex (b % 16) ]))
+
+abbrev pub href : List ℕ → List ℕ
+href [] = []
+href (b ∷ rest) = href_char b ++ href rest
+
+-- A URL's attribute value: the URL if it is safe, and nothing if it isn't.
+abbrev pub url_value : List ℕ → List ℕ
+url_value url = cond (safe_url url) (href url) []
+
+-- ---- Pieces
+
+pub data Piece : Type 0 where
+  tag : Tag → Piece
+  char : ℕ → Piece
+  link : (url title : List ℕ) → Piece
+  image : (url alt title : List ℕ) → Piece
+  code_block : (language : List ℕ) → Piece
+  list_start : (number : List ℕ) → Piece
+
+-- ` title="…"`, or nothing for an empty title.
+abbrev pub title_attr : List ℕ → List ℕ
+title_attr [] = []
+title_attr (b ∷ rest) =
+    [ b' ', b't', b'i', b't', b'l', b'e', b'=', b'"' ] ++ text (b ∷ rest) ++ [ b'"' ]
+
+abbrev pub render : Piece → List ℕ
+render (tag t) = tag_bytes t
+render (char b) = text_char b
+render (link url title) =
+    [ b'<', b'a', b' ', b'h', b'r', b'e', b'f', b'=', b'"' ] ++ url_value url ++ [ b'"' ]
+    ++ title_attr title ++ [ b'>' ]
+render (image url alt title) =
+    [ b'<', b'i', b'm', b'g', b' ', b's', b'r', b'c', b'=', b'"' ] ++ url_value url
+    ++ [ b'"', b' ', b'a', b'l', b't', b'=', b'"' ] ++ text alt ++ [ b'"' ]
+    ++ title_attr title ++ [ b' ', b'/', b'>' ]
+render (code_block language) =
+    [ b'<', b'p', b'r', b'e', b'>', b'<', b'c', b'o', b'd', b'e', b' ', b'c', b'l', b'a', b's', b's', b'=', b'"',
+      b'l', b'a', b'n', b'g', b'u', b'a', b'g', b'e', b'-' ]
+    ++ text language ++ [ b'"', b'>' ]
+render (list_start number) =
+    [ b'<', b'o', b'l', b' ', b's', b't', b'a', b'r', b't', b'=', b'"' ] ++ text number ++ [ b'"', b'>' ]
+
+-- ---- The promise
+
+-- The bytes that pieces make, one after another: nothing, or safe bytes followed by one more piece.
+pub data Safe : List ℕ → Type 0 where
+  nothing : Safe []
+  more : {out : List ℕ} → Safe out → (piece : Piece) → Safe (out ++ render piece)
+
+-- What `main` claims of its output, whatever the input was.
+abbrev pub SafeOutput : (input output : List ℕ) → Type 0
+SafeOutput _ output = Safe output

@@ -1,0 +1,57 @@
+-- Copyright 2026 The rattle-markdown authors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The loops' invariants and measures.
+from RattleGenerated.Prelude use ThisTarget, ⊤
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌≤◌
+from Rattle.markdown.specs.Filter use Moved, ReadAll
+from Rattle.std.specs.System.Io use bytes_in, bytes_out
+use Rattle.markdown.crate.given {𝓁} as given
+from Rattle.markdown.specs use href, same, scheme_ok, text
+from native.List use length, take
+from std.List use []
+from std.List use List, ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub html-impl-Html-text : given.html-impl-Html-text-given
+html-impl-Html-text = record { loop-s = λ _. ⊤; loop-s-measure = λ now. length now.s }
+
+abbrev pub html-push_text : given.html-push_text-given
+html-push_text = record {
+  loop-s = λ now. now.v.old ++ text now.s.now ≡ now.args.v.old ++ text now.args.s.now;
+  loop-s-measure = λ now. length now.s;
+}
+
+abbrev pub html-same : given.html-same-given
+html-same = record {
+  loop-x = λ now. same now.x.now now.y.now ≡ same now.args.a.now now.args.b.now;
+  loop-x-measure = λ now. length now.x;
+}
+
+abbrev pub html-scheme_ok : given.html-scheme_ok-given
+html-scheme_ok = record {
+  loop-rest = λ now. scheme_ok now.seen now.rest.now ≡ scheme_ok now.args.seen now.args.rest.now;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub html-push_url : given.html-push_url-given
+html-push_url = record {
+  loop-s = λ now. now.v.old ++ href now.s.now ≡ now.args.v.old ++ href now.args.url.now;
+  loop-s-measure = λ now. length now.s;
+}
+
+-- Adapted from Rattle's examples/zlib/cli.
+abbrev pub cli-read_input : given.cli-read_input-given
+cli-read_input = record {
+  loop-buffer =
+      λ now. Moved now.io.now (take now.filled now.buffer) [] × (now.filled ≤ length now.buffer);
+}
+
+abbrev pub cli-write_output : given.cli-write_output-given
+cli-write_output = record {
+  loop-waiting = λ now.
+      Moved now.io.now (bytes_in 0 now.io.old) (bytes_out 1 now.io.now)
+      × ReadAll now.io.now
+      × (bytes_out 1 now.io.now ++ now.waiting.now ≡ now.args.output.now);
+}

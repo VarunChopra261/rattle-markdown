@@ -1,0 +1,39 @@
+// Copyright 2026 The rattle-markdown authors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Reads Markdown from standard input and writes HTML to standard output.
+//!
+//! The verdict is `main`'s contract: whatever it writes to standard output is, at every moment, the
+//! start of a `specs.Safe` output, a list of pieces that can't run a script (see `specs/Lib.antt`).
+//! It exits with 0 once all of it is written, or with 1 if a read or a write fails.
+
+#![targets("x86_64-linux")]
+
+mod cli;
+mod html;
+mod md;
+
+use html::Html;
+
+ghost { from Rattle.markdown.specs.Filter use Exits, OnCourse };
+ghost { from Rattle.std.specs.System.Io use Own, all_calls };
+
+/// Converts Markdown to HTML.
+pub fn convert(input: &[u8]) -> Vec<u8>
+    ensures { specs.Safe result }
+{
+    let text = md::normalize(input);
+    let mut out = Html::new();
+    md::blocks(&mut out, &text, 0, false, true);
+    out.finish()
+}
+
+fn main() -> u8
+    always io { Own (OnCourse specs.SafeOutput) io.log }
+    ensures io { Exits (λ input output. (result ≡ 0) × specs.SafeOutput input output) (all_calls io.log) result }
+{
+    let Some(input) = cli::read_input() else {
+        return cli::CALL_FAILED
+    };
+    cli::write_output(&convert(&input))
+}
