@@ -5,9 +5,11 @@
 //!
 //! The verdict is `main`'s contract: whatever it writes to standard output is, at every moment, the
 //! start of a `specs.Safe` output, a list of pieces that can't run a script (see `specs/Lib.antt`).
-//! It exits with 0 once all of it is written, or with 1 if a read or a write fails.
+//! It exits with 0 once all of it is written, or with 1 if a read or a write fails. It never panics,
+//! and `convert` always ends (it is total), whatever the input.
 
 #![targets("x86_64-linux")]
+#![never_panics]
 
 mod cli;
 mod html;
@@ -19,6 +21,7 @@ ghost { from Rattle.markdown.specs.Filter use Exits, OnCourse };
 ghost { from Rattle.std.specs.System.Io use Own, all_calls };
 
 /// Converts Markdown to HTML.
+#[total]
 pub fn convert(input: &[u8]) -> Vec<u8>
     ensures { specs.Safe result }
 {

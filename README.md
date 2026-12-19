@@ -1,8 +1,14 @@
 # rattle-markdown
 
-A Markdown to HTML converter written in [Rattle](https://github.com/anthropics/rattle), with a proof that its
-HTML can't run a script. You can give it text from anyone, such as a comment box, a forum post or a chat
-message, and put what it writes straight into a web page.
+A Markdown to HTML converter written in [Rattle](https://github.com/anthropics/rattle), with a machine-checked
+proof that its HTML can't run a script. You can give it text from anyone, such as a comment box, a forum post
+or a chat message, and put what it writes straight into a web page.
+
+```sh
+$ printf '# Hi\n\n[click](javascript:alert(1)) <script>alert(1)</script> *ok*\n' | ./markdown
+<h1>Hi</h1>
+<p><a href="">click</a> &lt;script&gt;alert(1)&lt;/script&gt; <em>ok</em></p>
+```
 
 ## The safety promise
 
@@ -22,27 +28,37 @@ Every byte that the converter writes comes from this list, and from nothing else
   browser reads the same scheme that the check saw.
 
 `markdown/specs/Lib.antt` states this as a definition, `Safe`: the output is a list of pieces, each written by
-the function `render`. The contract of `convert` in `markdown/src/main.rt` says that every output is `Safe`.
+the function `render`. That file is the part to read and review: the proofs only have to convince the
+checker, but the definition has to say what you mean.
 
 ## What is proved, and what is tested
 
-Proved by Rattle (the build fails unless every proof checks):
+**Proved by Rattle.** The verified build fails unless every proof checks, and the executable comes out of
+that build.
 
 | Property | Where |
 |---|---|
-| Every output of `convert` is `Safe` | `convert`'s contract, and the invariant of `Html` in `markdown/src/html.rt` |
-| The whole program has no undefined behaviour | The verdict of the executable |
+| Whatever the program writes to standard output is, at every moment, the start of a `Safe` output; when it exits with 0, it read all its input and the whole output is `Safe` | `main`'s contract in `markdown/src/main.rt`, which is what the verdict states; `markdown/proofs/Guarantee.antt` spells the claim out |
+| Every result of `convert` is `Safe` | `convert`'s contract, and the invariant of `Html` in `markdown/src/html.rt` |
+| The program never panics: no index out of bounds, no arithmetic overflow | `#![never_panics]` in `main.rt` |
+| Converting always ends, for any input | every function of `md.rt` and `html.rt` is `#[total]`; the loops' measures are in `markdown/proofs/Invariants.antt` |
+| No undefined behaviour, for any input | the verdict of the executable |
 | Text and attribute values can't contain `<`, `>` or `"` | `text_plain`, `href_clean` in `markdown/specs/Facts.antt` |
 | A browser decoding a link's `href` finds the same scheme as the check, or none | `href_is_entities`, `safe_url_percent` in `markdown/specs/Facts.antt` |
-| (RESULTS) | |
+| In any `Safe` output, every `<` starts an allowed tag | `safe_tags_ok` in `markdown/specs/Tags.antt` |
 
-Tested only:
+What the proofs assume: Rattle's trusted base (its proof checker, front end, models of x86 and Linux, and
+standard library contracts; see Rattle's `docs/THREAT_MODEL.md`), and that a browser parses HTML as the
+standard says. The program can still be stopped by running out of memory, as any program can. Reading
+standard input ends when the input does, so a pipe that never closes keeps it waiting.
 
-| Property | How |
-|---|---|
-| The HTML is what CommonMark says | (RESULTS) |
-| No unsafe output | (RESULTS) |
-| It never crashes, and stays fast | (RESULTS) |
+**Tested only.** These are claims about behaviour that no proof covers.
+
+| Property | How | Result |
+|---|---|---|
+| The HTML is what CommonMark says | the examples of CommonMark 0.31.2 that use only the supported features (`tests/run_spec.py`) | 464 of 465 pass; the one failure is a tab inside a list item. Of the 190 out-of-scope examples, 24 happen to pass too |
+| No unsafe output, checked a second way | 187 known XSS strings and 5,000 random inputs, checked by an HTML parser against the allowlist (`tests/run_attacks.py`) | 0 unsafe outputs, 0 crashes |
+| It stays fast on hostile input | 19 inputs built to be slow, 0.3 to 9 MB each (`tests/pathological.py`) | slowest 0.7 s, for 9 MB of nested lists |
 
 ## Supported Markdown
 
@@ -58,19 +74,46 @@ Not supported, on purpose or for now:
 - **Raw HTML** is shown as text. That is the point of a safe converter.
 - **Link reference definitions** (`[name]: /url`) and **entity references** (`&copy;`) are left as text.
 - **Links with other schemes**, such as `irc:` or `ftp:`, get `href=""`.
+- Block quotes and lists nest at most 16 deep; deeper markers are read as text.
 - Some Unicode punctuation is treated as letters when deciding emphasis.
 
 ## Building
 
-(RESULTS)
+You need a built Rattle compiler and its proved standard library. Rattle's own build uses Bazel; the scripts in
+`scripts/` run the same steps with the `rattle` command line (built from Rattle commit
+`3237c1496bb7566637d2bacf51c67d8c984d4e56`).
+
+```sh
+export TOOLCHAIN=/path/to/rattle-toolchain   # holds bin/rattle, rlib/, logic/ and src/
+scripts/prove-program.sh markdown markdown out   # proves everything; writes the verified executable out/markdown
+scripts/theorem-only.sh markdown markdown out --trial   # lists any goal that isn't proved yet
+scripts/build-unproved.sh markdown markdown out/markdown-dev   # a quick build with no proofs
+```
+
+To run the tests, get CommonMark's `spec.txt` (from github.com/commonmark/commonmark-spec), then:
+
+```sh
+python3 tests/spec_examples.py spec.txt tests/spec.json
+python3 tests/run_spec.py out/markdown tests/spec.json
+python3 tests/run_attacks.py out/markdown 5000   # inputs in tests/attacks/cases.json, made by tests/make_attacks.py
+python3 tests/pathological.py out/markdown 300000
+```
 
 ## Layout
 
 | Path | What it holds |
 |---|---|
 | `markdown/src/html.rt` | The writer: the only code that adds bytes to the output, with the safety invariant |
-| `markdown/src/md.rs` | The parser and renderer, which can only write through the writer |
-| `markdown/src/main.rt` | `convert`, whose contract is the theorem, and the command line program |
-| `markdown/specs/` | The safety promise (`Lib.antt`), lemmas about it (`Facts.antt`) and examples (`Examples.antt`) |
-| `markdown/proofs/` | The proofs |
+| `markdown/src/md.rt` | The parser and renderer, which can only write through the writer |
+| `markdown/src/main.rt` | `convert`, and `main`, whose contract is what the verdict claims |
+| `markdown/src/cli.rt` | Reading standard input and writing standard output, adapted from Rattle's zlib example |
+| `markdown/specs/` | The safety promise (`Lib.antt`), lemmas about it (`Facts.antt`, `Tags.antt`), examples (`Examples.antt`) and the claim about system calls (`Filter.antt`) |
+| `markdown/proofs/` | The proofs and the loops' invariants |
 | `tests/` | CommonMark's examples, the attack inputs, the safety checker and the speed tests |
+| `scripts/` | The build steps, without Bazel |
+| `results/RESULTS.md` | The output of the verified build and of each test run |
+
+## License
+
+Apache-2.0. `markdown/src/cli.rt`, `markdown/specs/Filter.antt`, `markdown/proofs/Cli.antt` and
+`markdown/proofs/Events.antt` are adapted from Rattle's examples (Copyright 2026 Anthropic PBC, Apache-2.0).

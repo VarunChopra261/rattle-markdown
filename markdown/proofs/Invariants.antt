@@ -4,7 +4,7 @@
 -- The loops' invariants and measures.
 from RattleGenerated.Prelude use ThisTarget, ⊤
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ℕ, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌, ◌+◌, ◌-◌, ◌*◌
 from Rattle.markdown.specs.Filter use Moved, ReadAll
 from Rattle.std.specs.System.Io use bytes_in, bytes_out
 use Rattle.markdown.crate.given {𝓁} as given
@@ -55,3 +55,245 @@ cli-write_output = record {
       × ReadAll now.io.now
       × (bytes_out 1 now.io.now ++ now.waiting.now ≡ now.args.output.now);
 }
+
+-- ---- md.rt
+abbrev pub md-normalize : given.md-normalize-given
+md-normalize = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.input - now.i;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub md-is_email_punct : given.md-is_email_punct-given
+md-is_email_punct = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.set - now.i;
+}
+
+abbrev pub md-class_at : given.md-class_at-given
+md-class_at = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.n + 1 - now.k;
+}
+
+abbrev pub md-skip_spaces : given.md-skip_spaces-given
+md-skip_spaces = record {
+  loop-j = λ now. (now.i ≤ now.j) × (now.i ≤ now.e → now.j ≤ now.e);
+  loop-j-measure = λ now. now.e - now.j;
+}
+
+abbrev pub md-line_end : given.md-line_end-given
+md-line_end = record {
+  loop-j = λ now. (now.i ≤ now.j) × (now.i ≤ length now.s.now → now.j ≤ length now.s.now);
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub md-autolink : given.md-autolink-given
+md-autolink = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.s - now.i;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. length now.s - now.j;
+  loop-j-2 = λ now. ⊤;
+  loop-j-2-measure = λ now. length now.s - now.j;
+  loop-more = λ now. ⊤;
+  loop-more-measure = λ now. length now.s - now.j;
+  loop-j-then-j-len = λ now. now.l ≤ now.j;
+  loop-j-then-j-len-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub md-emphasis : given.md-emphasis-given
+md-emphasis = record {
+  loop-closer = λ now. length now.nodes.old ≡ length now.args.nodes.old;
+  loop-closer-measure = λ now. length now.nodes - now.closer;
+  loop-tries = λ now. length now.nodes.old ≡ length now.args.nodes.old;
+  loop-tries-measure = λ now. now.tries;
+  loop-opener = λ now. (length now.nodes.old ≡ length now.args.nodes.old) × (now.opener ≤ now.closer);
+  loop-opener-measure = λ now. now.opener;
+  loop-q = λ now. length now.nodes.old ≡ length now.args.nodes.old;
+  loop-q-measure = λ now. now.closer - now.q;
+  loop-q-2 = λ now. length now.nodes.old ≡ length now.args.nodes.old;
+  loop-q-2-measure = λ now. length now.nodes - now.q;
+}
+
+abbrev pub md-inlines : given.md-inlines-given
+md-inlines = record {
+  loop-q = λ now. ⊤;
+  loop-q-measure = λ now. length now.s - now.q;
+  loop-q-then-at-eq96 = λ now. now.start < now.q;
+  loop-q-then-at-eq96-measure = λ now. length now.s - now.q;
+  loop-runs = λ now. ⊤;
+  loop-runs-measure = λ now. now.n + 1 - length now.runs;
+  loop-cursors = λ now. ⊤;
+  loop-cursors-measure = λ now. length now.runs - length now.cursors;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.s - now.i;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. length now.s - now.j;
+  loop-cur = λ now. ⊤;
+  loop-cur-measure = λ now. length now.run - now.cur;
+  loop-m = λ now. ⊤;
+  loop-m-measure = λ now. now.found - now.m;
+  loop-q-then-at-eq32 = λ now. ⊤;
+  loop-q-then-at-eq32-measure = λ now. now.b - now.q;
+  loop-i-then-found-len = λ now. ⊤;
+  loop-i-then-found-len-measure = λ now. length now.s - now.i;
+  loop-j-then-c-eq95 = λ now. ⊤;
+  loop-j-then-c-eq95-measure = λ now. length now.s - now.j;
+  loop-q-then-not-image = λ now. ⊤;
+  loop-q-then-not-image-measure = λ now. length now.brackets - now.q;
+  loop-b = λ now. ⊤;
+  loop-b-measure = λ now. now.b;
+  loop-j-else-c-eq10 = λ now. ⊤;
+  loop-j-else-c-eq10-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub md-copy : given.md-copy-given
+md-copy = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.b - now.i;
+}
+
+abbrev pub md-skip_ws_one_line : given.md-skip_ws_one_line-given
+md-skip_ws_one_line = record {
+  loop-j = λ now. now.lines ≤ 1;
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub md-para_tail : given.md-para_tail-given
+md-para_tail = record {
+  loop-rounds = λ now. now.rounds ≤ 64;
+  loop-rounds-measure = λ now. 64 - now.rounds;
+}
+
+abbrev pub md-render : given.md-render-given
+md-render = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.nodes - now.i;
+  loop-q = λ now. ⊤;
+  loop-q-measure = λ now. length now.n.closes - now.q;
+  loop-r = λ now. ⊤;
+  loop-r-measure = λ now. now.n.count - now.r;
+  loop-q-then-k-eq4 = λ now. ⊤;
+  loop-q-then-k-eq4-measure = λ now. now.q;
+}
+
+abbrev pub md-fence : given.md-fence-given
+md-fence = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.e - now.k;
+  loop-b = λ now. ⊤;
+  loop-b-measure = λ now. now.b;
+  loop-m = λ now. ⊤;
+  loop-m-measure = λ now. now.b - now.m;
+}
+
+abbrev pub md-list : given.md-list-given
+md-list = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.s - now.i;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. length now.s - now.k;
+  loop-b = λ now. ⊤;
+  loop-b-measure = λ now. now.blank_run - now.b;
+  loop-n = λ now. ⊤;
+  loop-n-measure = λ now. length now.items - now.n;
+  loop-a = λ now. ⊤;
+  loop-a-measure = λ now. now.num_b - now.a;
+  loop-n-2 = λ now. ⊤;
+  loop-n-2-measure = λ now. length now.items - now.n;
+  loop-k-then-content_lines-eq0 = λ now. ⊤;
+  loop-k-then-content_lines-eq0-measure = λ now. length now.s - now.k;
+}
+
+abbrev pub md-blocks : given.md-blocks-given
+md-blocks = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.s - now.i;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. length now.s - now.k;
+  loop-b = λ now. ⊤;
+  loop-b-measure = λ now. now.b;
+  loop-a = λ now. ⊤;
+  loop-a-measure = λ now. now.e2 - now.a;
+  loop-m = λ now. ⊤;
+  loop-m-measure = λ now. now.ib - now.m;
+  loop-k-then-depth-lt16 = λ now. ⊤;
+  loop-k-then-depth-lt16-measure = λ now. length now.s - now.k;
+  loop-k-in-Some = λ now. ⊤;
+  loop-k-in-Some-measure = λ now. length now.s - now.k;
+}
+
+abbrev pub md-setext_level : given.md-setext_level-given
+md-setext_level = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.e - now.k;
+}
+
+abbrev pub md-class_before : given.md-class_before-given
+md-class_before = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.k;
+}
+
+abbrev pub md-is_fence_close : given.md-is_fence_close-given
+md-is_fence_close = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.e - now.k;
+}
+
+abbrev pub md-atx : given.md-atx-given
+md-atx = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.e - now.k;
+  loop-b = λ now. ⊤;
+  loop-b-measure = λ now. now.b;
+  loop-c = λ now. ⊤;
+  loop-c-measure = λ now. now.c;
+  loop-b-then-is_space = λ now. ⊤;
+  loop-b-then-is_space-measure = λ now. now.b;
+}
+
+abbrev pub md-plain : given.md-plain-given
+md-plain = record {
+  loop-i = λ now. 1 ≤ now.depth;
+  loop-i-measure = λ now. length now.nodes - now.i;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.n.count - now.k;
+}
+
+abbrev pub md-is_hr : given.md-is_hr-given
+md-is_hr = record {
+  loop-k = λ now. now.count ≤ now.k;
+  loop-k-measure = λ now. now.e - now.k;
+}
+
+abbrev pub md-link_tail : given.md-link_tail-given
+md-link_tail = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.s - now.i;
+  loop-i-else-at-eq60 = λ now. now.depth ≤ 32;
+  loop-i-else-at-eq60-measure = λ now. length now.s - now.i;
+  loop-i-then-c-eq40 = λ now. ⊤;
+  loop-i-then-c-eq40-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub md-flush_para : given.md-flush_para-given
+md-flush_para = record {
+  loop-b = λ now. ⊤;
+  loop-b-measure = λ now. now.b;
+}
+
+abbrev pub md-list_marker : given.md-list_marker-given
+md-list_marker = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.e - now.k;
+}
+
+-- The recursion between `blocks` and `list` ends, since each level of nesting adds one to `depth`, up to 16.
+abbrev pub md-blocks-size : given.md-blocks-size-type
+md-blocks-size _ _ depth _ _ = 2 * (16 - depth) + 1
+
+abbrev pub md-list-size : given.md-list-size-type
+md-list-size _ _ _ _ depth _ = 2 * (16 - depth)

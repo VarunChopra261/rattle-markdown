@@ -29,11 +29,11 @@ Always = OnCourse IsRight
 abbrev Ends : (status : ℕ) → List Exchange → Type 0
 Ends status calls = Exits (λ input output. (status ≡ 0) × IsRight input output) calls status
 
--- It may panic (if it runs out of room, for example), and a panic's report is not counted as output.
+-- It never panics. (It can still abort if it runs out of memory, as any program can.)
 its_claim : main-guarantee ≡ λ _. apart_from_reports (record {
   always = AlwaysOfCalls Always;
   ensures = EndsOfCalls Always λ status calls. Both (Unit {0}) (Ends status calls);
-  may_panic = true;
+  may_panic = false;
   total = none;
   detaches = true;
   limit = none;
