@@ -24,7 +24,7 @@ The link now goes nowhere, the script is shown as plain text, and the normal Mar
 ## What is guaranteed
 
 It is written in [Rattle](https://github.com/anthropics/rattle), a programming language whose compiler checks
-proofs about the code. If any proof fails, the program isn't built. These are proved:
+proofs about the code. If any proof fails, the program isn't built. These are proved for the Linux program:
 
 - **The HTML it writes can't run a script**, whatever the input.
 - **It never crashes** on any input, and has no memory errors.
@@ -38,14 +38,27 @@ are in [`examples/`](examples/).
 
 ## Try it
 
-You need Linux on an x86-64 computer and a built Rattle toolchain.
-[`docs/BUILDING.md`](docs/BUILDING.md) explains how to build one. Then:
+Download a program from the [latest release](https://github.com/VarunChopra261/rattle-markdown/releases/latest):
+
+| Computer | File | Proved? |
+|---|---|---|
+| Linux on x86-64 | `markdown-linux-x86_64` | Yes |
+| Windows | `markdown-windows-x86_64.exe` | Tested only |
+| Mac (Apple silicon or Intel) | `markdown-macos-universal` | Tested only |
+
+Then convert a file:
 
 ```sh
-export TOOLCHAIN=/path/to/rattle-toolchain
-scripts/prove-program.sh markdown markdown out   # checks every proof and builds out/markdown
-./out/markdown < post.md > post.html
+chmod +x markdown-linux-x86_64
+./markdown-linux-x86_64 < post.md > post.html
 ```
+
+Rattle proves programs for Linux on x86-64 only. The Windows and Mac programs run the same code, built with
+standard Rust, and every release checks that they give exactly the same output as the proved program on 20,842
+inputs. To keep the proof on Windows or Mac, run the Linux program in WSL or Docker.
+[`docs/WINDOWS-AND-MAC.md`](docs/WINDOWS-AND-MAC.md) has the steps for both ways.
+
+To build the proved program yourself, see [`docs/BUILDING.md`](docs/BUILDING.md).
 
 ## What it supports
 
@@ -58,7 +71,7 @@ images and horizontal rules. It follows [CommonMark 0.31.2](https://spec.commonm
 - **Reference-style links** (`[name]: /url`) and **named characters** like `&copy;` stay as plain text.
 - **Links of other kinds**, such as `irc:` or `ftp:`, are emptied (`href=""`). Only `http:`, `https:`,
   `mailto:` and relative links are kept.
-- It runs only on **Linux on x86-64**, the one system that Rattle checks programs for.
+- **The proof covers the Linux x86-64 program only.** The Windows and Mac programs are tested, not proved.
 - Quotes and lists can nest **16 levels** deep. Deeper ones show as text.
 - Some non-English punctuation counts as letters when it decides what is bold or italic.
 - **Tabs** at the start of a line become spaces. In a fenced code block, a line that starts with a tab, or

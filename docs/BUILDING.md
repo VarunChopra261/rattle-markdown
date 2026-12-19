@@ -52,5 +52,18 @@ python3 tests/pathological.py out/markdown 300000
 | `examples/` | Sample inputs, the HTML the verified build wrote for them, and pictures of both |
 | `demo/` | The demo film and the scripts that draw it and the example pictures |
 | `scripts/` | The build steps, without Bazel |
+| `native/` | The Windows and Mac build: standard Rust that `tools/to_rust.py` generates from `markdown/src` |
+| `Dockerfile` | Runs the proved Linux program in Docker |
 | `CLAUDE.md`, `.claude/` | Notes, a proof-checking hook and two ask rules for Claude Code |
 | `results/RESULTS.md` | The output of the verified build and of each test run |
+
+## Native builds
+
+```sh
+python3 tools/to_rust.py                                  # regenerate native/src from markdown/src
+cargo build --release --manifest-path native/Cargo.toml   # native/target/release/markdown
+python3 tests/compare.py native/target/release/markdown tests/spec.json   # same output as the proved program?
+```
+
+`.github/workflows/native.yml` does this on Windows, Mac and Linux for every push, and attaches the programs to
+each published release.

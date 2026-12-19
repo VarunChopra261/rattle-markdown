@@ -62,6 +62,16 @@ jobs:
           python tests/run_spec.py "$BIN" tests/spec.json
           python tests/run_attacks.py "$BIN" 5000
           python tests/pathological.py "$BIN" 100000
+      - name: Test the Intel half of the Mac program too, through Rosetta
+        if: runner.os == 'macOS'
+        run: |
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            printf '#!/bin/sh\nexec arch -x86_64 "%s/dist/markdown"\n' "$PWD" > dist/markdown-intel
+            chmod +x dist/markdown-intel
+            python tests/compare.py dist/markdown-intel tests/spec.json
+          else
+            echo "::warning::Rosetta isn't on this machine, so the Intel half wasn't tested"
+          fi
       - name: Name the program for the release
         if: matrix.asset != ''
         run: |
