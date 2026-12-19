@@ -1,3 +1,5 @@
+# Copyright 2026 The rattle-markdown authors
+# SPDX-License-Identifier: Apache-2.0
 # Extracts the examples from CommonMark's spec.txt (its own format: a fence of 32 backticks
 # + " example", the Markdown, a line ".", the HTML, the closing fence; "→" stands for a tab).
 import json, re, sys

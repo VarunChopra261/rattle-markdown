@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright 2026 The rattle-markdown authors
+# SPDX-License-Identifier: Apache-2.0
 # Compiles Rattle's standard library (core .. std) without Bazel, into $RLIB: for each crate NAME.rti,
 # .rtc, .rtg, .rtb and the O3 object .rto, as bazel/rules.bzl does for a library. Takes about 15 s.
 set -euo pipefail

@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright 2026 The rattle-markdown authors
+# SPDX-License-Identifier: Apache-2.0
 # Builds a program crate quickly with no proofs (rattle build --unproved), for trying it out.
 # Rattle makes no guarantees for such a build. Usage: build-unproved.sh CRATE_DIR NAME OUTPUT_FILE
 set -euo pipefail

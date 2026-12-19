@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright 2026 The rattle-markdown authors
+# SPDX-License-Identifier: Apache-2.0
 # Checks the contracts of the standard library's crates (bazel/proofs.bzl's `contracts` step), into
 # $RLIB/NAME.contracts, then their theorems, into $RLIB/NAME.untyped, which a verdict links.
 # Takes about 2 minutes for the contracts and 8 for the theorems on 4 cores.

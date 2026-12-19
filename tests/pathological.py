@@ -1,3 +1,5 @@
+# Copyright 2026 The rattle-markdown authors
+# SPDX-License-Identifier: Apache-2.0
 # Inputs known to make Markdown parsers slow (from the pathological tests of cmark and others).
 # Usage: pathological.py CONVERTER [SIZE]
 import subprocess, sys, time

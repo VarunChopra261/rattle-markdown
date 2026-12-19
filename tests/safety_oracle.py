@@ -1,3 +1,5 @@
+# Copyright 2026 The rattle-markdown authors
+# SPDX-License-Identifier: Apache-2.0
 # An independent check of the safety promise, using Python's own HTML tokenizer: every tag is on the
 # allowlist with only its allowed attributes, every href/src is relative or http/https/mailto after the
 # browser's own decoding, and nothing else can start markup.

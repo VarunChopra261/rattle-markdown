@@ -56,9 +56,9 @@ standard input ends when the input does, so a pipe that never closes keeps it wa
 
 | Property | How | Result |
 |---|---|---|
-| The HTML is what CommonMark says | the examples of CommonMark 0.31.2 that use only the supported features (`tests/run_spec.py`) | 464 of 465 pass; the one failure is a tab inside a list item. Of the 190 out-of-scope examples, 24 happen to pass too |
+| The HTML is what CommonMark says | the examples of CommonMark 0.31.2 that use only the supported features (`tests/run_spec.py`) | all 465 pass. Of the 187 out-of-scope examples, 23 happen to pass too |
 | No unsafe output, checked a second way | 187 known XSS strings and 5,000 random inputs, checked by an HTML parser against the allowlist (`tests/run_attacks.py`) | 0 unsafe outputs, 0 crashes |
-| It stays fast on hostile input | 19 inputs built to be slow, 0.3 to 9 MB each (`tests/pathological.py`) | slowest 0.7 s, for 9 MB of nested lists |
+| It stays fast on hostile input | 31 inputs built to be slow, 0.3 to 9 MB each (`tests/pathological.py`) | slowest 0.6 s, for 9 MB of nested lists |
 
 ## Supported Markdown
 
@@ -74,25 +74,43 @@ Not supported, on purpose or for now:
 - **Raw HTML** is shown as text. That is the point of a safe converter.
 - **Link reference definitions** (`[name]: /url`) and **entity references** (`&copy;`) are left as text.
 - **Links with other schemes**, such as `irc:` or `ftp:`, get `href=""`.
+- It runs on **Linux on x86-64** only, the one target that Rattle proves programs for.
 - Block quotes and lists nest at most 16 deep; deeper markers are read as text.
 - Some Unicode punctuation is treated as letters when deciding emphasis.
+- **Tabs** at the start of a line (among the spaces, `>` and list markers there) become spaces, up to the
+  next multiple of 4 columns, before the line is parsed. CommonMark does the same for structure, but keeps a
+  tab that turns out to be code. So inside a fenced code block, a line that starts with a tab, or with `>` or
+  a list marker and then a tab, loses that tab: a Makefile in a ```` ``` ```` block comes out with spaces.
+  Indented code keeps its tabs past the first 4 columns.
 
 ## Building
 
-You need a built Rattle compiler and its proved standard library. Rattle's own build uses Bazel; the scripts in
-`scripts/` run the same steps with the `rattle` command line (built from Rattle commit
-`3237c1496bb7566637d2bacf51c67d8c984d4e56`).
+You need Linux on x86-64, a built Rattle compiler and its proved standard library, from Rattle commit
+`3237c1496bb7566637d2bacf51c67d8c984d4e56`. Rattle's own build uses Bazel; the scripts in `scripts/` run the
+same steps with the `rattle` command line. `TOOLCHAIN` names a folder that holds the compiler as
+`bin/rattle` and Rattle's source tree (its `rattle/` folder, after its bootstrap) as `src/rattle`; the
+scripts add `logic/` and `rlib/`:
 
 ```sh
-export TOOLCHAIN=/path/to/rattle-toolchain   # holds bin/rattle, rlib/, logic/ and src/
+export TOOLCHAIN=/path/to/rattle-toolchain
+# Once, after building the compiler with Rattle's bootstrap.sh (see its README; hours on 4 cores):
+scripts/setup-logic.sh      # checks the logic the proofs use (minutes)
+scripts/build-library.sh    # compiles the standard library (seconds)
+scripts/prove-library.sh    # proves it (about 10 minutes on 4 cores)
+```
+
+Then, with the same `TOOLCHAIN`:
+
+```sh
 scripts/prove-program.sh markdown markdown out   # proves everything; writes the verified executable out/markdown
 scripts/theorem-only.sh markdown markdown out --trial   # lists any goal that isn't proved yet
 scripts/build-unproved.sh markdown markdown out/markdown-dev   # a quick build with no proofs
 ```
 
-To run the tests, get CommonMark's `spec.txt` (from github.com/commonmark/commonmark-spec), then:
+To run the tests, get CommonMark 0.31.2's `spec.txt`, then:
 
 ```sh
+curl -LO https://raw.githubusercontent.com/commonmark/commonmark-spec/0.31.2/spec.txt
 python3 tests/spec_examples.py spec.txt tests/spec.json
 python3 tests/run_spec.py out/markdown tests/spec.json
 python3 tests/run_attacks.py out/markdown 5000   # inputs in tests/attacks/cases.json, made by tests/make_attacks.py
@@ -115,5 +133,7 @@ python3 tests/pathological.py out/markdown 300000
 
 ## License
 
-Apache-2.0. `markdown/src/cli.rt`, `markdown/specs/Filter.antt`, `markdown/proofs/Cli.antt` and
-`markdown/proofs/Events.antt` are adapted from Rattle's examples (Copyright 2026 Anthropic PBC, Apache-2.0).
+Apache-2.0 (see `LICENSE`). `markdown/src/cli.rt`, `markdown/specs/Filter.antt`, `markdown/proofs/Cli.antt`,
+`markdown/proofs/Events.antt` and two invariants in `markdown/proofs/Invariants.antt` are adapted from Rattle's
+examples (Copyright 2026 Anthropic PBC, Apache-2.0). `NOTICE` lists them, with the notice that goes with
+them.

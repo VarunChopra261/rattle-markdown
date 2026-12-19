@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright 2026 The rattle-markdown authors
+# SPDX-License-Identifier: Apache-2.0
 # Proves one program crate (a folder with src/main.rt, and specs/ and proofs/ if it has them) and links
 # its verdict with the standard library's theorems, as a Bazel build of a `rattle_binary` does.
 # Usage: prove-program.sh CRATE_DIR NAME OUTPUT_DIR

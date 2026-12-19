@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright 2026 The rattle-markdown authors
+# SPDX-License-Identifier: Apache-2.0
 # Runs only a program crate's theorem step and prints its open goals; extra arguments go to the step
 # (such as --trial, or --only PREFIX).
 # Usage: theorem-only.sh CRATE_DIR NAME OUTPUT_DIR [ARG...]

@@ -1,3 +1,5 @@
+# Copyright 2026 The rattle-markdown authors
+# SPDX-License-Identifier: Apache-2.0
 # Runs CommonMark's examples through a converter and reports what passes.
 # Usage: run_spec.py CONVERTER spec.json [--show SECTION]
 import json, re, subprocess, sys, collections
