@@ -51,3 +51,14 @@ standard input ends when the input does, so a pipe that never closes keeps it wa
 | It stays fast on hostile input | 31 inputs built to be slow, 0.3 to 9 MB each (`tests/pathological.py`) | slowest 0.6 s, for 9 MB of nested lists |
 
 The output of the latest verified build and of each test run is in [`results/RESULTS.md`](../results/RESULTS.md).
+
+## Supported Markdown, exactly
+
+A subset of [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/):
+
+- Paragraphs, ATX (`#`) and setext (`===`) headings, thematic breaks, indented and fenced code blocks, block
+  quotes, bullet and numbered lists (tight and loose), hard and soft line breaks.
+- Emphasis and strong emphasis, code spans, backslash escapes, inline links and images with titles, and
+  autolinks (`<https://…>`, `<name@example.com>`).
+
+The README lists what is left out.
