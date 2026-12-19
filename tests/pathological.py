@@ -13,6 +13,8 @@ cases = {
  'autolink opens': '<' * n + 'a', 'many headings': '# a\n' * n, 'code fences': '```\n' * n,
  'lazy quote lines': '> a\n' + 'b\n' * n, 'backslashes': '\\' * n, 'tabs': '\t' * n + 'a',
  'unclosed link title': '[a](b "' + 'c' * n, 'entities': '&amp;' * n, 'nul bytes': '\x00' * n,
+ 'tabs after a marker': '-' + '\t' * n + 'a', 'markers and tabs': '- \t' * n,
+ 'quotes and tabs': '>\t' * n + 'a', 'numbered markers and tabs': '1.\t' * n + 'a',
 }
 worst = 0
 for name, s in cases.items():
